@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { SUPABASE_KEY, SUPABASE_URL } from './config'
 import { DEFAULT_SETTINGS, type Block, type Entry, type Option, type Settings } from './types'
 import { norm } from './util'
 import { SAMPLE_BLOCKS, SAMPLE_ENTRIES, SAMPLE_OPTIONS } from './sample'
@@ -143,6 +144,8 @@ function demoStore(): Store {
   }
 }
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_KEY as string | undefined
-export const store: Store = url && key ? supabaseStore(createClient(url.trim().replace(/\/(rest\/v1\/?)?$/, ''), key.trim())) : demoStore()
+// 미리보기(preview)로 만들 때만 연결하지 않고 체험 모드로 엽니다.
+const preview = import.meta.env.MODE === 'preview'
+const url = preview ? '' : ((import.meta.env.VITE_SUPABASE_URL as string | undefined) || SUPABASE_URL).trim()
+const key = preview ? '' : ((import.meta.env.VITE_SUPABASE_KEY as string | undefined) || SUPABASE_KEY).trim()
+export const store: Store = url && key ? supabaseStore(createClient(url.replace(/\/(rest\/v1\/?)?$/, ''), key)) : demoStore()

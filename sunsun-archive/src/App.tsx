@@ -106,7 +106,7 @@ export function App() {
   if (!ctx) return <div className="boot" role="status">불러오는 중</div>
 
   const view = VIEWS.find((v) => v.id === route.name)
-  const demo = store.demo && <p className="demo">체험 화면입니다. 예시 떡밥만 들어 있고, 바꾼 내용은 새로고침하면 사라집니다.{import.meta.env.MODE !== 'preview' && ' Supabase 주소와 키를 Vercel 환경 변수에 넣으면 실제 사이트로 바뀝니다.'}</p>
+  const demo = store.demo && <p className="demo">체험 화면입니다. 예시 떡밥만 들어 있고, 바꾼 내용은 새로고침하면 사라집니다.{import.meta.env.MODE !== 'preview' && ' src/config.ts 에 Supabase 주소와 키를 넣으면 실제 사이트로 바뀝니다.'}</p>
   const page = view ? <Board key={route.zone} view={view.id} /> : route.name === 'entry' ? <EntryPage id={route.id} /> : null
   return (
     <Ctx value={ctx}>
