@@ -1,3 +1,5 @@
+import { VIDEO_URL } from './config'
+
 /** 사진 용량 줄이기, 썸네일 만들기, 동영상 첫 장면 뽑기 */
 const toBlob = (c: HTMLCanvasElement, q: number) =>
   new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', q))
@@ -69,4 +71,7 @@ export const MIME: Record<string, string> = {
   bmp: 'image/bmp', heic: 'image/heic', svg: 'image/svg+xml',
   mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska', avi: 'video/x-msvideo',
 }
+/** 사진(Supabase)은 50MB, 동영상은 저장소에 따라 50MB 또는 95MB까지 */
 export const MAX_FILE = 50 * 1024 * 1024
+export const videoStore = ((import.meta.env.VITE_VIDEO_URL as string | undefined) || VIDEO_URL).trim().replace(/\/$/, '')
+export const MAX_VIDEO = videoStore ? 95 * 1024 * 1024 : MAX_FILE

@@ -129,7 +129,11 @@ export function App() {
         <>
           <Head compact={!view} />
           <div className="folder">{page}</div>
-          <footer><span>{ctx.settings.title}</span><Link to={{ name: 'home' }}>관리자 모드</Link></footer>
+          <footer>
+            <p>©mychusun</p>
+            <p>오류 제보 X(구 트위터) <a href="https://x.com/mychusun" target="_blank" rel="noreferrer">@mychusun</a> 또는 <a href="https://spin-spin.com/mychusun" target="_blank" rel="noreferrer">https://spin-spin.com/mychusun</a></p>
+            <Link to={{ name: 'home' }}>관리자 모드</Link>
+          </footer>
         </>
       )}
       <div className="toasts" role="status" aria-live="polite">{note && <p key={note.n} className={note.bad ? 'bad' : ''}>{note.text}</p>}</div>

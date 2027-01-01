@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '../app-context'
 import { autoColor } from '../color'
-import { IMAGE_EXT, MAX_FILE, MIME, VIDEO_EXT, extOf, prepareImage, prepareVideo } from '../media'
+import { cleanLink, parseEmbed } from '../embed'
+import { IMAGE_EXT, MAX_FILE, MAX_VIDEO, MIME, VIDEO_EXT, extOf, prepareImage, prepareVideo } from '../media'
 import { go, setGuard } from '../router'
 import { store } from '../store'
 import { BOARD_LABEL, type Block, type Board, type Entry } from '../types'
@@ -56,7 +57,7 @@ export function Editor({ id, board, date }: { id?: string; board?: Board; date?:
       const ext = extOf(f.name)
       const video = f.type.startsWith('video/') || VIDEO_EXT.includes(ext)
       if (!video && !f.type.startsWith('image/') && !IMAGE_EXT.includes(ext)) { bad.push(`${f.name}: 사진이나 동영상이 아닙니다`); continue }
-      if (video && f.size > MAX_FILE) { bad.push(`${f.name}: ${mb(f.size)} (50MB까지 올릴 수 있습니다)`); continue }
+      if (video && f.size > MAX_VIDEO) { bad.push(`${f.name}: ${mb(f.size)} (동영상은 ${mb(MAX_VIDEO)}까지 올릴 수 있습니다)`); continue }
       next.push({ id: uid(), type: video ? 'video' : 'image', file: f, preview: URL.createObjectURL(f), cols: 1 })
     }
     if (next.length) setB((b) => [...b, ...next])
@@ -78,9 +79,8 @@ export function Editor({ id, board, date }: { id?: string; board?: Board; date?:
         setBusy(`올리는 중 ${++n} / ${total}`)
         const ext = extOf(file.name) || (b.type === 'video' ? 'mp4' : 'jpg')
         const p = b.type === 'video' ? await prepareVideo(file, ext) : await prepareImage(file, ext, shrink)
-        if (p.file.size > MAX_FILE) throw new Error(`${file.name}: 50MB보다 큽니다.`)
-        const path = `${e.id}/${b.id}.${p.ext}`
-        await store.upload(path, p.file, p.file.type || MIME[p.ext] || 'application/octet-stream')
+        if (p.file.size > (b.type === 'video' ? MAX_VIDEO : MAX_FILE)) throw new Error(`${file.name}: 파일이 너무 큽니다.`)
+        const path = await store.upload(`${e.id}/${b.id}.${p.ext}`, p.file, b.type === 'video' ? MIME[p.ext] ?? 'video/mp4' : p.file.type || MIME[p.ext] || 'application/octet-stream')
         uploaded.push(path)
         let thumb: string | undefined
         if (p.thumb) {
@@ -192,7 +192,7 @@ export function Editor({ id, board, date }: { id?: string; board?: Board; date?:
                     {handle}
                     <div className="eb-view">
                       {b.type === 'text' ? <textarea aria-label="글" rows={3} value={b.text ?? ''} onChange={(x) => patch(b.id, { text: x.target.value })} />
-                        : b.type === 'link' ? <input aria-label="링크 주소" placeholder="https://" value={b.url ?? ''} onChange={(x) => patch(b.id, { url: x.target.value.trim() })} />
+                        : b.type === 'link' ? <LinkInput value={b.url ?? ''} onChange={(url) => patch(b.id, { url })} />
                         : b.type === 'image' && b.thumb && !b.preview ? <img src={store.fileUrl(b.thumb)} alt="" />
                         : <BlockView b={b.preview ? { ...b, path: b.preview } : b} />}
                     </div>
@@ -211,7 +211,7 @@ export function Editor({ id, board, date }: { id?: string; board?: Board; date?:
             )}
             <div className="adders">
               <button type="button" className="btn" onClick={() => pick.current?.click()}><Icon n="plus" />사진, 동영상</button>
-              <button type="button" className="btn" onClick={() => setB((b) => [...b, { id: uid(), type: 'link', url: '', cols: 1 }])}><Icon n="plus" />링크</button>
+              <button type="button" className="btn" onClick={() => setB((b) => [...b, { id: uid(), type: 'link', url: '', cols: 1 }])}><Icon n="plus" />링크, 임베드</button>
               <button type="button" className="btn" onClick={() => setB((b) => [...b, { id: uid(), type: 'text', text: '', cols: 1 }])}><Icon n="plus" />글</button>
               <input ref={pick} type="file" accept="image/*,video/*" multiple hidden onChange={(x) => { if (x.target.files) addFiles(x.target.files); x.target.value = '' }} />
             </div>
@@ -225,6 +225,16 @@ export function Editor({ id, board, date }: { id?: string; board?: Board; date?:
         </div>
       </form>
     </main>
+  )
+}
+
+function LinkInput({ value, onChange }: { value: string; onChange(v: string): void }) {
+  const em = value ? parseEmbed(safeUrl(value)) : null
+  return (
+    <>
+      <input aria-label="링크 주소 또는 퍼가기 코드" placeholder="주소 또는 퍼가기 코드" value={value} onChange={(x) => onChange(cleanLink(x.target.value))} />
+      <p className={`embednote ${em ? 'ok' : ''}`}>{em ? `${em.name}: 떡밥 안에서 바로 재생됩니다` : value ? '링크 카드로 보입니다' : 'X, 유튜브, 틱톡 등은 바로 재생됩니다'}</p>
+    </>
   )
 }
 

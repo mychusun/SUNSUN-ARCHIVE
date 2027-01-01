@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../app-context'
+import { loadX, parseEmbed } from '../embed'
 import { go } from '../router'
 import { store } from '../store'
 import { VIEWS, type Block, type Entry } from '../types'
 import { EntryIcon, Icon, Link, Tag } from '../ui'
-import { dateRange, errText, hostOf, longDate, safeUrl, sorter, youtubeId } from '../util'
+import { dateRange, errText, hostOf, longDate, safeUrl, sorter } from '../util'
 
 export function EntryPage({ id }: { id: string }) {
   const app = useApp()
@@ -96,15 +97,42 @@ export function BlockView({ b, onZoom }: { b: Block; onZoom?(): void }) {
         style={b.w && b.h ? { aspectRatio: `${b.w} / ${b.h}` } : undefined} src={srcOf(b)} />
     )
   const url = safeUrl(b.url ?? '')
-  const yt = youtubeId(url)
-  if (yt && play) {
-    const t = url.match(/[?&](?:t|start)=(\d+)/)?.[1]
-    return <iframe className="yt" title={b.caption || '유튜브 영상'} src={`https://www.youtube-nocookie.com/embed/${yt}?autoplay=1${t ? `&start=${t}` : ''}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
-  }
+  const em = parseEmbed(url)
+  if (em?.kind === 'x') return <XPost key={em.id} id={em.id} fallback={<LinkCard b={b} url={url} />} />
+  if (em?.kind === 'file') return <video controls playsInline preload="metadata" src={url} />
+  if (em?.kind === 'frame') return <iframe className={`frame ${em.shape}`} title={b.caption || `${em.name} 영상`} src={em.src} loading="lazy" referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+  if (em?.kind === 'youtube' && play)
+    return <iframe className="frame wide" title={b.caption || '유튜브 영상'} src={`https://www.youtube-nocookie.com/embed/${em.id}?autoplay=1${em.start ? `&start=${em.start}` : ''}`} referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+  return <LinkCard b={b} url={url} yt={em?.kind === 'youtube' ? em.id : ''} onPlay={onZoom ? () => setPlay(true) : undefined} />
+}
+
+/** X 게시물. 화면에 가까워지면 불러오고, 지워졌거나 막혀 있으면 링크 카드로 바꿉니다. */
+function XPost({ id, fallback }: { id: string; fallback: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [state, setState] = useState<'wait' | 'ok' | 'fail'>('wait')
+  useEffect(() => {
+    const el = ref.current!
+    let live = true
+    const io = new IntersectionObserver(([x]) => {
+      if (!x.isIntersecting) return
+      io.disconnect()
+      const slow = setTimeout(() => live && setState((s) => (s === 'wait' ? 'fail' : s)), 20000)
+      loadX()
+        .then((t) => (live ? t.widgets.createTweet(id, el, { lang: 'ko', dnt: true, align: 'center', conversation: 'none' }) : undefined))
+        .then((w) => live && setState(w ? 'ok' : 'fail'), () => live && setState('fail'))
+        .finally(() => clearTimeout(slow))
+    }, { rootMargin: '600px' })
+    io.observe(el)
+    return () => { live = false; io.disconnect(); el.replaceChildren() }
+  }, [id])
+  return <>{state === 'wait' && <p className="empty">X 게시물을 불러오는 중</p>}{state === 'fail' && fallback}<div ref={ref} hidden={state === 'fail'} /></>
+}
+
+function LinkCard({ b, url, yt = '', onPlay }: { b: Block; url: string; yt?: string; onPlay?(): void }) {
   const thumb = b.thumb ? store.fileUrl(b.thumb) : yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : ''
   return (
     <a className={`linkcard ${thumb ? 'has-img' : ''}`} href={url || undefined} target="_blank" rel="noreferrer"
-      onClick={(e) => { if (yt && onZoom && !e.metaKey && !e.ctrlKey) { e.preventDefault(); setPlay(true) } }}>
+      onClick={(e) => { if (yt && onPlay && !e.metaKey && !e.ctrlKey) { e.preventDefault(); onPlay() } }}>
       {thumb && <span className="lc-img"><img src={thumb} alt="" loading="lazy" />{yt && <span className="lc-play"><Icon n="play" size={26} /></span>}</span>}
       <span className="lc-t"><b>{b.caption || hostOf(url)}</b><small>{url.replace(/^https?:\/\/(www\.)?/, '')}</small></span>
     </a>

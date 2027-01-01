@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useApp } from '../app-context'
 import { autoColor, spread } from '../color'
-import { MIME, extOf, prepareImage } from '../media'
+import { MAX_VIDEO, MIME, extOf, prepareImage, videoStore } from '../media'
 import { folderName, run, scan, type RunResult, type Scan } from '../notionImport'
 import { setGuard, useRoute, type Route } from '../router'
 import { store } from '../store'
@@ -222,7 +222,7 @@ function Import() {
     setBar(null)
     setMsg('')
   }
-  const total = s ? s.imageBytes + (videos ? s.videoBytes : 0) : 0
+  const total = s ? s.imageBytes + (videos && !videoStore ? s.videoBytes : 0) : 0
   return (
     <section className="paper form">
       <ol className="steps">
@@ -251,8 +251,9 @@ function Import() {
             ))}
           </ul>
           <p>사진 {s.images}개 ({mb(s.imageBytes)}), 동영상 {s.videos}개 ({mb(s.videoBytes)})</p>
-          {total > 1024 ** 3 && <p className="warn">합쳐서 {mb(total)}입니다. Supabase 무료 플랜의 저장 공간은 1GB라서 중간에 멈출 수 있습니다. 동영상을 빼거나 유료 플랜을 쓰세요.</p>}
-          {s.tooBig.length > 0 && <details className="warn"><summary>50MB가 넘어 올릴 수 없는 동영상 {s.tooBig.length}개</summary><ul>{s.tooBig.map((x) => <li key={x}>{x}</li>)}</ul></details>}
+          {total > 1024 ** 3 && <p className="warn">Supabase에 들어갈 용량이 {mb(total)}입니다. Supabase 무료 플랜의 저장 공간은 1GB라서 중간에 멈출 수 있습니다. 동영상을 빼거나 유료 플랜을 쓰세요.</p>}
+          {videoStore && videos && s.videoBytes > 10 * 1024 ** 3 && <p className="warn">동영상이 {mb(s.videoBytes)}입니다. Cloudflare R2의 무료 공간 10GB를 넘으면 요금이 나옵니다.</p>}
+          {s.tooBig.length > 0 && <details className="warn"><summary>{mb(MAX_VIDEO)}가 넘어 올릴 수 없는 동영상 {s.tooBig.length}개</summary><ul>{s.tooBig.map((x) => <li key={x}>{x}</li>)}</ul></details>}
           {s.warnings.map((w) => <p className="warn" key={w}>{w}</p>)}
           <label className="checkline"><input type="checkbox" checked={videos} onChange={(e) => setVideos(e.target.checked)} />동영상도 가져오기</label>
           <label className="checkline"><input type="checkbox" checked={shrink} onChange={(e) => setShrink(e.target.checked)} />사진 용량 줄이기 (긴 쪽 2560px)</label>

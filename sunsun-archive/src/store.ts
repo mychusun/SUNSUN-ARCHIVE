@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { videoStore } from './media'
 import { SUPABASE_KEY, SUPABASE_URL } from './config'
 import { DEFAULT_SETTINGS, type Block, type Entry, type Option, type Settings } from './types'
 import { norm } from './util'
@@ -24,7 +25,8 @@ export interface Store {
   saveOption(o: Option): Promise<void>
   deleteOption(id: string): Promise<void>
   saveSettings(s: Settings): Promise<void>
-  upload(path: string, blob: Blob, type: string): Promise<void>
+  /** 저장된 경로를 돌려줍니다. 동영상은 R2로 가면 앞에 r2/ 가 붙습니다. */
+  upload(path: string, blob: Blob, type: string): Promise<string>
   removeFiles(paths: string[]): Promise<void>
   fileUrl(path: string): string
 }
@@ -41,6 +43,13 @@ function supabaseStore(db: SupabaseClient): Store {
     if (!data.session) return false
     const r = check(await db.rpc('is_admin'))
     return r.data === true
+  }
+  const video = async (method: 'PUT' | 'DELETE', path: string, body?: Blob, type?: string) => {
+    const { data } = await db.auth.getSession()
+    const r = await fetch(`${videoStore}/${encodeURI(path)}`, {
+      method, body, headers: { authorization: `Bearer ${data.session?.access_token ?? ''}`, ...(type ? { 'content-type': type } : {}) },
+    }).catch(() => { throw new Error('동영상 저장소에 연결하지 못했습니다. 인터넷 연결과 Cloudflare 설정을 확인하세요.') })
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.message ?? `동영상 저장소 오류 (${r.status})`)
   }
   return {
     demo: false,
@@ -91,12 +100,19 @@ function supabaseStore(db: SupabaseClient): Store {
     async deleteOption(id) { check(await db.from('options').delete().eq('id', id)) },
     async saveSettings(s) { check(await db.from('settings').upsert({ id: 1, data: s })) },
     async upload(path, blob, type) {
+      if (videoStore && type.startsWith('video/')) {
+        await video('PUT', path, blob, type)
+        return `r2/${path}`
+      }
       check(await db.storage.from('media').upload(path, blob, { contentType: type, upsert: true, cacheControl: '31536000' }))
+      return path
     },
-    async removeFiles(paths) {
+    async removeFiles(all) {
+      for (const p of all) if (p.startsWith('r2/')) await video('DELETE', p.slice(3))
+      const paths = all.filter((p) => !p.startsWith('r2/'))
       for (let i = 0; i < paths.length; i += 100) check(await db.storage.from('media').remove(paths.slice(i, i + 100)))
     },
-    fileUrl: (p) => (/^(https?|blob|data):/.test(p) ? p : db.storage.from('media').getPublicUrl(p).data.publicUrl),
+    fileUrl: (p) => (/^(https?|blob|data):/.test(p) ? p : p.startsWith('r2/') ? `${videoStore}/${encodeURI(p.slice(3))}` : db.storage.from('media').getPublicUrl(p).data.publicUrl),
   }
 }
 
@@ -138,7 +154,7 @@ function demoStore(): Store {
       entries = entries.map((e) => (e.category_id === id ? { ...e, category_id: null } : e))
     },
     async saveSettings(s) { settings = structuredClone(s) },
-    async upload(path, blob) { files.set(path, URL.createObjectURL(blob)) },
+    async upload(path, blob) { files.set(path, URL.createObjectURL(blob)); return path },
     async removeFiles(paths) { paths.forEach((p) => files.delete(p)) },
     fileUrl: (p) => files.get(p) ?? (/^(https?|blob|data):/.test(p) ? p : ''),
   }

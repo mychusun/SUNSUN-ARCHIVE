@@ -1,6 +1,6 @@
 /** 노션 'HTML' 내보내기 zip 을 읽어 떡밥으로 바꿉니다. */
 import { BlobReader, BlobWriter, TextWriter, ZipReader, configure, type FileEntry } from '@zip.js/zip.js'
-import { IMAGE_EXT, MAX_FILE, MIME, VIDEO_EXT, extOf, prepareImage, prepareVideo } from './media'
+import { IMAGE_EXT, MAX_FILE, MAX_VIDEO, MIME, VIDEO_EXT, extOf, prepareImage, prepareVideo } from './media'
 import type { Store } from './store'
 import { autoColor } from './color'
 import type { Block, Board, Entry, Option } from './types'
@@ -253,7 +253,7 @@ export async function scan(blobs: Blob[], progress: (s: string) => void): Promis
     if (!b.file) continue
     const size = files.get(b.file)!.uncompressedSize
     if (b.type === 'video') { s.videos++; s.videoBytes += size } else { s.images++; s.imageBytes += size }
-    if (b.type === 'video' && size > MAX_FILE) s.tooBig.push(`${p.title}: ${b.file.split('/').pop()}`)
+    if (b.type === 'video' && size > MAX_VIDEO) s.tooBig.push(`${p.title}: ${b.file.split('/').pop()}`)
   }
   return s
 }
@@ -314,12 +314,11 @@ export async function run(s: Scan, store: Store, opt: RunOptions): Promise<RunRe
         if (!file) { blocks.push({ ...b, id: uid() }); continue }
         const name = file.split('/').pop()
         if (b.type === 'video' && !opt.videos) { res.missing.push(`${p.title}: ${name}`); continue }
-        if (b.type === 'video' && s.files.get(file)!.uncompressedSize > MAX_FILE) { res.missing.push(`${p.title}: ${name} (50MB 초과)`); continue }
+        if (b.type === 'video' && s.files.get(file)!.uncompressedSize > MAX_VIDEO) { res.missing.push(`${p.title}: ${name} (용량 초과)`); continue }
         const raw = await read(file)
         const m = b.type === 'video' ? await prepareVideo(raw, extOf(file)) : await prepareImage(raw, extOf(file), opt.shrink)
-        if (m.file.size > MAX_FILE) { res.missing.push(`${p.title}: ${name} (50MB 초과)`); continue }
-        const path = `${base}/${i}.${m.ext}`
-        await retry(() => store.upload(path, m.file, m.file.type || MIME[m.ext]))
+        if (m.file.size > (b.type === 'video' ? MAX_VIDEO : MAX_FILE)) { res.missing.push(`${p.title}: ${name} (용량 초과)`); continue }
+        const path = await retry(() => store.upload(`${base}/${i}.${m.ext}`, m.file, b.type === 'video' ? MIME[m.ext] ?? 'video/mp4' : m.file.type || MIME[m.ext]))
         let thumb: string | undefined
         if (m.thumb) { thumb = `${base}/${i}_t.webp`; await retry(() => store.upload(thumb!, m.thumb!, 'image/webp')) }
         blocks.push({ ...b, id: uid(), path, thumb, w: m.w, h: m.h })

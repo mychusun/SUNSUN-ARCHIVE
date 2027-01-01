@@ -5,3 +5,6 @@
  */
 export const SUPABASE_URL = 'https://ohfhntnonzkvhgbpqryl.supabase.co'
 export const SUPABASE_KEY = 'sb_publishable_H8n9y78KJ7X_bW93IBDVgg_TwGYY3p9'
+
+/** 동영상 저장소(Cloudflare Worker) 주소. 비워 두면 동영상도 Supabase에 저장합니다. */
+export const VIDEO_URL = ''
