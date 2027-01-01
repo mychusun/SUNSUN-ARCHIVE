@@ -5,6 +5,8 @@ import { go } from '../router'
 import { store } from '../store'
 import { VIEWS, type Block, type Entry } from '../types'
 import { EntryIcon, Icon, Link, Tag } from '../ui'
+import { ChatView } from './Chat'
+import { CollageView } from './Collage'
 import { dateRange, errText, hostOf, longDate, safeUrl, sorter } from '../util'
 
 export function EntryPage({ id }: { id: string }) {
@@ -33,7 +35,7 @@ export function EntryPage({ id }: { id: string }) {
   const cat = app.options.find((o) => o.id === e.category_id)
   const tags = e.tag_ids.flatMap((t) => app.options.find((o) => o.id === t) ?? [])
   const url = e.url && safeUrl(e.url)
-  const images = (blocks ?? []).filter((b) => b.type === 'image')
+  const images: Block[] = (blocks ?? []).flatMap((b) => (b.type === 'image' ? [b] : (b.collage?.photos ?? []).map((x) => ({ ...x, type: 'image' as const }))))
 
   return (
     <main className="page">
@@ -66,7 +68,7 @@ export function EntryPage({ id }: { id: string }) {
           <div className="blocks">
             {blocks.map((b) => (
               <figure key={b.id} className={`b-${b.type} cols-${b.cols ?? 1}`}>
-                <BlockView b={b} onZoom={() => setZoom(images.indexOf(b))} />
+                <BlockView b={b} onZoom={(pid) => setZoom(images.findIndex((x) => x.id === (pid ?? b.id)))} />
                 {b.caption && b.type !== 'link' && <figcaption>{b.caption}</figcaption>}
               </figure>
             ))}
@@ -84,12 +86,18 @@ export function EntryPage({ id }: { id: string }) {
 
 const srcOf = (b: Block) => (b.path ? store.fileUrl(b.path) : b.url ? safeUrl(b.url) : '')
 
-export function BlockView({ b, onZoom }: { b: Block; onZoom?(): void }) {
+export function BlockView({ b, onZoom }: { b: Block; onZoom?(photo?: string): void }) {
   const [play, setPlay] = useState(false)
+  if (b.type === 'chat') return <ChatView b={b} />
+  if (b.type === 'collage')
+    return b.collage ? <CollageView c={b.collage} photo={(p) => {
+      const img = <img src={srcOf({ ...p, type: 'image' })} loading="lazy" alt="" />
+      return onZoom ? <button className="zoom" onClick={() => onZoom(p.id)} aria-label="사진 크게 보기">{img}</button> : img
+    }} /> : null
   if (b.type === 'text') return <p className="text">{b.text}</p>
   if (b.type === 'image') {
     const img = <img src={srcOf(b)} width={b.w} height={b.h} loading="lazy" alt={b.caption ?? ''} />
-    return onZoom ? <button className="zoom" onClick={onZoom} aria-label="사진 크게 보기">{img}</button> : img
+    return onZoom ? <button className="zoom" onClick={() => onZoom()} aria-label="사진 크게 보기">{img}</button> : img
   }
   if (b.type === 'video')
     return (

@@ -4,7 +4,7 @@ import { go, useRoute } from './router'
 import { store, type Data } from './store'
 import { VIEWS, type SortMode, type View } from './types'
 import { EntryIcon, Icon, Link, Popover, Tag } from './ui'
-import { errText, isOwnThumb, norm } from './util'
+import { errText, filesOf, isOwnThumb, norm } from './util'
 import { AdminHome, AdminShell, ImportPage, InfoPage, Login, TagsPage } from './views/Admin'
 import { Calendar } from './views/Calendar'
 import { Editor } from './views/Editor'
@@ -66,7 +66,7 @@ export function App() {
       async deleteEntry(e, blocks) {
         await store.deleteEntry(e.id)
         patch((d) => ({ entries: d.entries.filter((x) => x.id !== e.id) }))
-        const files = [e.icon.includes('/icon.') && !/^https?:/.test(e.icon) ? e.icon : '', isOwnThumb(e.thumb) ? e.thumb : '', ...blocks.flatMap((b) => [b.path, b.thumb])].filter((p): p is string => !!p)
+        const files = [e.icon.includes('/icon.') && !/^https?:/.test(e.icon) ? e.icon : '', isOwnThumb(e.thumb) ? e.thumb : '', ...blocks.flatMap(filesOf)].filter(Boolean)
         if (files.length) await store.removeFiles(files).catch(() => {})
         toast('삭제했습니다.')
       },

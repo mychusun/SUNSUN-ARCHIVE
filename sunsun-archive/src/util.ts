@@ -55,12 +55,16 @@ export function youtubeId(s: string) {
   return m ? m[1] : ''
 }
 /** 이 블록에서 썸네일로 쓸 수 있는 그림 (사진, 동영상 첫 장면, 유튜브 표지) */
-export function thumbOf(b: Block) {
+export function thumbOf(b: Block): string {
+  if (b.collage) return b.collage.photos.map((p) => p.thumb || p.path || '').find(Boolean) ?? ''
   if (b.thumb) return b.thumb
   if (b.type === 'image') return b.path || b.url || ''
   const yt = b.type === 'link' && youtubeId(b.url ?? '')
   return yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : ''
 }
+/** 이 블록이 저장소에 가지고 있는 파일 모두 */
+export const filesOf = (b: Block) => [b.path, b.thumb, ...(b.collage?.photos ?? []).flatMap((p) => [p.path, p.thumb])].filter((p): p is string => !!p)
+
 /** 내용과 별개로 따로 올린 썸네일 파일인지 */
 export const isOwnThumb = (p: string) => p.includes('/cover-') && !/^https?:/.test(p)
 

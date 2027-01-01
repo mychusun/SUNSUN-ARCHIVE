@@ -10,9 +10,14 @@ export interface Option {
   position: number
 }
 
+export interface Photo { id: string; path?: string; url?: string; thumb?: string; w?: number; h?: number }
+export interface Collage { layout: 'grid' | 'fit' | 'left' | 'top' | 'stack'; gap: number; photos: Photo[] }
+export interface ChatPerson { id: string; name: string; icon: string; side: 'left' | 'right'; color: string }
+export interface ChatMsg { id: string; who: string; text: string; time?: string }
+
 export interface Block {
   id: string
-  type: 'image' | 'video' | 'link' | 'text'
+  type: 'image' | 'video' | 'link' | 'text' | 'collage' | 'chat'
   /** 저장소 안의 파일 경로 */
   path?: string
   /** 외부 주소 (링크, 외부 이미지) */
@@ -25,6 +30,9 @@ export interface Block {
   cols?: 1 | 2 | 3
   w?: number
   h?: number
+  collage?: Collage
+  people?: ChatPerson[]
+  msgs?: ChatMsg[]
 }
 
 export interface Entry {
